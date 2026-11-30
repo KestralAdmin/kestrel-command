@@ -34,8 +34,8 @@ jq -n --arg s "${SITE_URL}" '{site_url: $s, uri_allow_list: ($s + "/**"), disabl
 
 echo "== Server functions"
 CRON_KEY="$(openssl rand -hex 24)"
-supabase secrets set --project-ref "${SUPABASE_PROJECT_REF}" SITE_URL="${SITE_URL}" KESTREL_SETUP_CODE="${KESTREL_SETUP_CODE}" CRON_KEY="${CRON_KEY}" > /dev/null
-for f in admin hubspot unsubscribe; do supabase functions deploy "$f" --project-ref "${SUPABASE_PROJECT_REF}" --no-verify-jwt; done
+supabase secrets set --yes --project-ref "${SUPABASE_PROJECT_REF}" SITE_URL="${SITE_URL}" KESTREL_SETUP_CODE="${KESTREL_SETUP_CODE}" CRON_KEY="${CRON_KEY}" > /dev/null
+for f in admin hubspot unsubscribe; do supabase functions deploy "$f" --yes --project-ref "${SUPABASE_PROJECT_REF}" --no-verify-jwt; done
 
 echo "== Schedules"
 sql "$(sed -e "s|__PROJECT_URL__|${PROJECT_URL}|g" -e "s|__CRON_KEY__|${CRON_KEY}|g" supabase/platform/cron.sql)" > /dev/null
