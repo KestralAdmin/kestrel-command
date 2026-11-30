@@ -48,6 +48,15 @@ async function visit(pg, route, shot) { await pg.evaluate(r => { location.hash =
   const s0 = await page(browser, { empty: true });
   ok((await text(s0, '#view')).includes('Set up Kestrel Command'), 'first run shows owner setup');
   await s0.screenshot({ path: OUT + '/setup.png' });
+  ok(!(await s0.evaluate(() => !!document.getElementById('boot'))), 'boot screen is gone once the app is ready');
+
+  // Boot screen: the logo in the middle, then it fades to the app
+  const bt = await page(browser, { hash: '?splash' });
+  ok(await bt.evaluate(() => { const b = document.getElementById('boot'); return !!b && getComputedStyle(b).opacity === '1' && !!b.querySelector('.boot-star'); }), 'boot screen shows the logo while the app starts');
+  await sleep(2400);
+  ok(!(await bt.evaluate(() => !!document.getElementById('boot'))), 'boot screen fades away after it plays');
+  ok((await text(bt, '#view')).includes('Sign in to Kestrel Command'), 'app is ready under the boot screen');
+  errs.push(...bt.errors);
   errs.push(...s0.errors);
 
   // Sign-in

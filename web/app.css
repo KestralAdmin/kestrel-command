@@ -404,3 +404,23 @@ code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:rgba(255
 .flow span{padding:5px 10px;border-radius:999px;border:1px solid var(--stroke2);font-size:12.5px;color:var(--ink2);background:rgba(255,255,255,.04)}
 .flow i{color:var(--faint);font-style:normal}
 @media (max-width:640px){.wstep{grid-template-columns:24px minmax(0,1fr)}.wstep>.btn{grid-column:2;justify-self:start}}
+
+/* Boot screen: the star lands in the middle, the name follows, then it lifts away to reveal the app */
+.boot{position:fixed;inset:0;z-index:100;display:grid;place-items:center;pointer-events:none;background:radial-gradient(900px 640px at 50% 44%,#131a25 0%,var(--bg) 66%);animation:bootfail .4s 10s forwards}
+.boot-mark{position:relative;display:flex;flex-direction:column;align-items:center;transform:translateY(-3vh)}
+.boot-glow{position:absolute;left:50%;top:58px;width:300px;height:300px;translate:-50% -50%;border-radius:50%;background:conic-gradient(from 210deg,#4cc9ff,#2e55e3,#7c4dff,#e24bd2,#fe6924,#ffb347,#4cc9ff);filter:blur(72px);opacity:.38;animation:bootglow 1.4s cubic-bezier(.16,1,.3,1) both,bootspin 12s linear infinite}
+.boot-star{position:relative;width:138px;height:116px;color:var(--ink);animation:bootstar 1.05s cubic-bezier(.2,1.2,.3,1) both}
+.boot-word{position:relative;width:172px;height:42px;margin-top:26px;color:var(--ink);animation:bootword .75s .55s cubic-bezier(.2,.8,.2,1) both}
+.boot-sub{position:relative;margin-top:12px;font:600 11px/1 var(--fd);letter-spacing:.32em;text-transform:uppercase;color:var(--muted);padding-left:.32em;animation:bootsub .7s .95s cubic-bezier(.2,.8,.2,1) both}
+.boot-bar{position:absolute;left:50%;bottom:14vh;width:120px;height:2px;margin-left:-60px;border-radius:2px;background:rgba(242,233,223,.08);overflow:hidden;opacity:0;animation:bootin .4s 1.8s both}
+.boot-bar::after{content:'';position:absolute;top:0;bottom:0;left:0;width:40%;background:linear-gradient(90deg,transparent,var(--orange),transparent);animation:bootrun 1.1s 1.8s ease-in-out infinite}
+.boot.out{opacity:0;transition:opacity .55s ease}
+.boot.out .boot-mark{scale:1.06;filter:blur(6px);transition:scale .55s cubic-bezier(.4,0,.2,1),filter .55s ease}
+@keyframes bootstar{0%{opacity:0;scale:.35;rotate:-30deg;filter:blur(12px)}55%{opacity:1;filter:blur(0)}100%{opacity:1;scale:1;rotate:0deg;filter:blur(0)}}
+@keyframes bootglow{from{opacity:0;scale:.3}}
+@keyframes bootspin{to{rotate:360deg}}
+@keyframes bootword{from{opacity:0;clip-path:inset(0 100% 0 0);translate:0 6px}to{opacity:1;clip-path:inset(0 0 0 0);translate:0 0}}
+@keyframes bootsub{from{opacity:0;letter-spacing:.7em}}
+@keyframes bootin{to{opacity:1}}
+@keyframes bootrun{from{translate:-100% 0}to{translate:250% 0}}
+@keyframes bootfail{to{opacity:0;visibility:hidden}}

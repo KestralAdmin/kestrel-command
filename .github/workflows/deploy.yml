@@ -50,6 +50,10 @@ jobs:
           tar -xzf supabase-supabase-js-2.118.0.tgz package/dist/umd/supabase.js
           mv package/dist/umd/supabase.js web/vendor/supabase.js
           rm -rf package supabase-supabase-js-2.118.0.tgz
+          # Stamp each file with this commit so browsers load the new version straight away.
+          V=$(echo "$GITHUB_SHA" | cut -c1-8)
+          sed -i -E "s#(href|src)=\"(app\.css|app\.js|config\.js|vendor/supabase\.js)\"#\1=\"\2?v=${V}\"#g" web/index.html
+          grep -c "?v=${V}" web/index.html
       - uses: supabase/setup-cli@v1
         if: steps.ready.outputs.ok == 'true'
         with:

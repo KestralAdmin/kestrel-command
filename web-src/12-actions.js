@@ -197,5 +197,3 @@ window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(()
 setInterval(() => { if (!S.gate && $('#sheet').hidden && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) renderView(); }, 60000);
 // Refresh call stats every few minutes so dashboards keep up with HubSpot between syncs.
 setInterval(() => { if (!S.gate && S.me) loadStats().then(() => { if ($('#sheet').hidden) renderView(); }); }, 5 * 60000);
-
-boot();
