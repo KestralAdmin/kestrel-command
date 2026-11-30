@@ -1,0 +1,68 @@
+name: Deploy Kestrel Command
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      KESTREL_SETUP_CODE: ${{ secrets.KESTREL_SETUP_CODE }}
+      SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+    steps:
+      - name: Check the secrets are set
+        id: ready
+        run: |
+          missing=""
+          for s in SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF KESTREL_SETUP_CODE; do
+            [ -n "${!s}" ] || missing="$missing $s"
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::Not deployed yet. Add these repository secrets, then run this workflow again:$missing"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.ok == 'true'
+      - name: Build the site
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          bash build.sh
+          mkdir -p web/vendor
+          npm pack @supabase/supabase-js@2.118.0 --silent > /dev/null
+          tar -xzf supabase-supabase-js-2.118.0.tgz package/dist/umd/supabase.js
+          mv package/dist/umd/supabase.js web/vendor/supabase.js
+          rm -rf package supabase-supabase-js-2.118.0.tgz
+      - uses: supabase/setup-cli@v1
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          version: latest
+      - name: Deploy database, sign-in settings, server functions and schedules
+        if: steps.ready.outputs.ok == 'true'
+        run: bash scripts/deploy.sh
+      - uses: actions/configure-pages@v5
+        if: steps.ready.outputs.ok == 'true'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          path: web
+      - id: pages
+        if: steps.ready.outputs.ok == 'true'
+        uses: actions/deploy-pages@v4

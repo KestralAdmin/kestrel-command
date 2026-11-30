@@ -1,0 +1,11 @@
+# Used by the Supabase CLI when deploying the edge functions.
+project_id = "kestrel-command"
+
+[functions.admin]
+verify_jwt = false
+
+[functions.hubspot]
+verify_jwt = false
+
+[functions.unsubscribe]
+verify_jwt = false

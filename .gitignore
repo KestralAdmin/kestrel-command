@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+supabase/.temp/
+supabase/.branches/
+# Built by build.sh and the Deploy workflow
+web/app.js
+web/vendor/
