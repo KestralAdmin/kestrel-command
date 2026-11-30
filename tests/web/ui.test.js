@@ -1,0 +1,190 @@
+// Browser tests for the front end, using a fake Supabase client and made-up data.
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '../../web');
+const FAKE = fs.readFileSync(path.join(__dirname, 'fake-supabase.js'), 'utf8');
+const SEED = fs.readFileSync(path.join(__dirname, 'seed.json'), 'utf8');
+const OUT = process.env.OUT || '/tmp/kp-shots';
+fs.mkdirSync(OUT, { recursive: true });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
+
+async function page(browser, opts = {}) {
+  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1440, height: 900 }, deviceScaleFactor: opts.mobile ? 2 : 1, isMobile: !!opts.mobile, hasTouch: !!opts.mobile });
+  await ctx.route('**/*', route => {
+    const u = new URL(route.request().url());
+    if (u.hostname !== 'kestrel.test') return route.abort();
+    let p = u.pathname === '/' ? '/index.html' : u.pathname;
+    if (p === '/vendor/supabase.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.__SEED__=' + SEED + ';' + (opts.empty ? 'window.__EMPTY__=true;' : '') + FAKE });
+    if (p === '/config.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.KESTREL={supabaseUrl:"https://example.supabase.co",supabaseKey:"sb_publishable_test",siteUrl:"https://kestrel.test"};' });
+    const f = path.join(ROOT, p);
+    if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: 'nf' });
+    const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }[path.extname(f)] || 'text/plain';
+    route.fulfill({ contentType: type, body: fs.readFileSync(f) });
+  });
+  const pg = await ctx.newPage();
+  pg.errors = [];
+  pg.on('pageerror', e => pg.errors.push(e.message));
+  pg.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) pg.errors.push(m.text()); });
+  await pg.goto('https://kestrel.test/' + (opts.hash || ''));
+  await sleep(400);
+  return pg;
+}
+async function signIn(pg, who) {
+  await pg.fill('[data-k="si_email"]', who + '@kestrel.test');
+  await pg.fill('[data-k="si_pw"]', 'password123!');
+  await pg.click('[data-form="signin"] [type="submit"]');
+  await sleep(900);
+}
+const tabs = pg => pg.evaluate(() => [...document.querySelectorAll('#tabs .tab[data-tab]')].map(a => a.dataset.tab).join(','));
+const text = (pg, s) => pg.evaluate(s => (document.querySelector(s) || {}).innerText || '', s);
+async function visit(pg, route, shot) { await pg.evaluate(r => { location.hash = r; }, '#' + route); await sleep(450); if (shot) await pg.screenshot({ path: OUT + '/' + shot + '.png', fullPage: true }); return text(pg, '#view'); }
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome' });
+  const errs = [];
+
+  // First run: owner setup screen
+  const s0 = await page(browser, { empty: true });
+  ok((await text(s0, '#view')).includes('Set up Kestrel Command'), 'first run shows owner setup');
+  await s0.screenshot({ path: OUT + '/setup.png' });
+  errs.push(...s0.errors);
+
+  // Sign-in
+  const a = await page(browser);
+  await a.screenshot({ path: OUT + '/signin.png' });
+  ok((await text(a, '#view')).includes('Sign in to Kestrel Command'), 'sign-in screen');
+  await a.fill('[data-k="si_email"]', 'evan@kestrel.test'); await a.fill('[data-k="si_pw"]', 'wrong'); await a.click('[data-form="signin"] [type="submit"]'); await sleep(300);
+  ok((await text(a, '#view')).includes('don’t match'), 'wrong password message');
+  await signIn(a, 'evan');
+  ok((await tabs(a)).startsWith('command'), 'admin signed in: ' + await tabs(a));
+  const all = ['command', 'calls', 'bookings', 'clients', 'campaigns', 'team', 'money', 'reports', 'pipeline', 'compliance', 'earnings', 'playbook', 'admin'];
+  for (const r of all) { const t = await visit(a, r, 'admin-' + r); ok(t.length > 50 && !t.includes('Something went wrong'), 'admin ' + r + ' renders'); }
+  // Calls feed and call sheet
+  await visit(a, 'calls'); await sleep(300);
+  const callRows = await a.$$eval('#view tbody tr', r => r.length);
+  ok(callRows > 0, 'calls listed: ' + callRows);
+  await a.click('#view tbody tr'); await sleep(400);
+  ok((await text(a, '#sheet')).includes('Summary and notes'), 'call sheet opens');
+  ok((await text(a, '#sheet')).includes('Contract ends in March'), 'HTML notes shown as text');
+  await a.screenshot({ path: OUT + '/admin-call-sheet.png' });
+  await a.keyboard.press('Escape');
+  // Admin: integrations, invite
+  await visit(a, 'admin'); await a.click('[data-act="seg"][data-v="integrations"]'); await sleep(300);
+  await a.screenshot({ path: OUT + '/admin-integrations.png', fullPage: true });
+  await a.click('[data-act="loadOutcomes"]'); await sleep(400);
+  ok((await a.$$('[data-disp]')).length >= 4, 'outcomes loaded for mapping');
+  await a.click('[data-act="saveOutcomes"]'); await sleep(400);
+  await a.click('[data-act="seg"][data-v="accounts"]'); await sleep(200);
+  await a.click('[data-act="inviteUser"]'); await sleep(200);
+  await a.fill('[data-k="iv_name"]', 'Chloe Evans'); await a.fill('[data-k="iv_email"]', 'chloe@kestrel.test'); await a.selectOption('[data-k="iv_lead"]', 'u-marcus');
+  await a.click('[data-act="doInvite"]'); await sleep(500);
+  ok((await text(a, '#sheet')).includes('Sign-in link for Chloe Evans'), 'invite shows sign-in link');
+  await a.screenshot({ path: OUT + '/admin-invite-link.png' });
+  await a.keyboard.press('Escape');
+  await a.click('[data-act="seg"][data-v="clearance"]'); await sleep(200);
+  await a.screenshot({ path: OUT + '/admin-clearance.png', fullPage: true });
+  // Campaign detail
+  await visit(a, 'campaigns'); await a.click('#view tbody tr'); await sleep(500);
+  ok((await text(a, '#view')).includes('Why people were left out'), 'campaign detail');
+  await a.screenshot({ path: OUT + '/admin-campaign.png', fullPage: true });
+  await a.click('[data-act="editCampaign"][data-id]'); await sleep(300);
+  await a.fill('[data-k="cm_list"]', 'IT'); await sleep(600);
+  ok((await a.$$('[data-act="pickList"]')).length === 2, 'HubSpot list search');
+  await a.click('[data-act="addStep"]'); await sleep(100);
+  ok((await a.$$('.step-edit')).length === 3, 'add email step');
+  await a.screenshot({ path: OUT + '/admin-campaign-edit.png' });
+  await a.keyboard.press('Escape');
+  // Money: draft invoice
+  await visit(a, 'money');
+  const drafts = await a.$$('[data-act="draftInvoice"]');
+  ok(drafts.length >= 1, 'invoice proposals: ' + drafts.length);
+  if (drafts.length) { await drafts[0].click(); await sleep(500); ok((await text(a, '#sheet')).includes('Invoice KES-'), 'invoice drafted'); await a.keyboard.press('Escape'); }
+  errs.push(...a.errors);
+
+  // Team leader
+  const l = await page(browser); await signIn(l, 'marcus');
+  ok(await tabs(l) === 'command,calls,team,bookings,pipeline,earnings,playbook', 'lead tabs: ' + await tabs(l));
+  await l.screenshot({ path: OUT + '/lead-command.png', fullPage: true });
+  await visit(l, 'bookings');
+  const qaRows = await l.$$eval('#view tbody tr', r => r.length);
+  ok(qaRows === 3, 'lead sees 2 to check and 1 sent back: ' + qaRows);
+  await l.click('#view tbody tr'); await sleep(300);
+  for (const cb of await l.$$('[data-qa]')) await cb.check();
+  await l.click('[data-act="qa"][data-v="pass"]'); await sleep(400);
+  ok((await text(l, '#sheet')).includes('Passed'), 'lead passes a booking');
+  await l.keyboard.press('Escape');
+  await visit(l, 'team'); await l.click('#view tbody tr'); await sleep(400);
+  ok((await text(l, '#sheet')).includes('Coaching notes'), 'person sheet');
+  await l.screenshot({ path: OUT + '/lead-person.png' });
+  await l.keyboard.press('Escape');
+  await visit(l, 'calls'); await sleep(300); await l.click('#view tbody tr'); await sleep(400);
+  ok(!!(await l.$('[data-act="saveReview"]')), 'lead can review a team call');
+  await l.selectOption('[data-score="opening"]', '4'); await l.fill('[data-k="rv_comment"]', 'Good opener');
+  await l.click('[data-act="saveReview"]'); await sleep(400);
+  ok((await text(l, '#sheet')).includes('Good opener'), 'review saved');
+  await l.keyboard.press('Escape');
+  errs.push(...l.errors);
+
+  // Rep
+  const r = await page(browser); await signIn(r, 'tom');
+  ok(await tabs(r) === 'command,calls,bookings,earnings,playbook', 'rep tabs: ' + await tabs(r));
+  await r.screenshot({ path: OUT + '/rep-command.png', fullPage: true });
+  await visit(r, 'admin');
+  ok(!(await text(r, '#view')).includes('Accounts and sign-in links'), 'rep cannot open admin');
+  await visit(r, 'calls'); await sleep(300);
+  const repCalls = await r.evaluate(() => [...document.querySelectorAll('#view tbody tr')].every(tr => tr.innerText.includes('Tom')));
+  ok(repCalls, 'rep sees only own calls');
+  await r.click('#view tbody tr'); await sleep(400);
+  await r.click('#sheet [data-act="bookFromCall"]'); await sleep(400);
+  ok((await r.inputValue('[data-k="bk_firm"]')).length > 0, 'booking prefilled from call');
+  await r.fill('[data-k="bk_need"]', 'Contract ends in March');
+  await r.click('[data-act="saveBooking"]'); await sleep(500);
+  ok((await text(r, '#toast')).includes('Booked'), 'rep books a call');
+  await visit(r, 'bookings', 'rep-bookings');
+  await r.click('[data-act="newBooking"]'); await sleep(300);
+  await r.fill('[data-k="bk_find"]', 'Oliver'); await sleep(800);
+  await r.click('[data-act="pickContact"]'); await sleep(200);
+  ok((await r.inputValue('[data-k="bk_firm"]')) === 'Calder Accountants Ltd', 'HubSpot contact search fills the form');
+  await r.keyboard.press('Escape');
+  await visit(r, 'earnings', 'rep-earnings');
+  errs.push(...r.errors);
+
+  // Manager
+  const m = await page(browser); await signIn(m, 'hannah');
+  ok(!(await tabs(m)).includes('admin'), 'manager has no admin tab');
+  await visit(m, 'bookings'); await m.click('[data-act="seg"][data-v="waiting"]'); await sleep(200);
+  await m.click('#view tbody tr'); await sleep(300);
+  await m.click('[data-act="decide"][data-v="accepted"]'); await sleep(400);
+  ok((await text(m, '#sheet')).includes('Accepted'), 'manager records client acceptance');
+  await m.keyboard.press('Escape');
+  await visit(m, 'compliance', 'manager-compliance');
+  await m.click('[data-act="addScreening"]'); await sleep(200);
+  await m.fill('[data-k="sc_list"]', 'IT'); await sleep(700);
+  await m.click('[data-act="pickScreenList"]'); await m.click('[data-act="saveScreening"]'); await sleep(400);
+  ok((await text(m, '#view')).includes('IT support, Surrey'), 'screening recorded');
+  await visit(m, 'reports', 'manager-reports');
+  await visit(m, 'pipeline', 'manager-pipeline');
+  errs.push(...m.errors);
+
+  // Phone
+  const p = await page(browser, { viewport: { width: 390, height: 844 }, mobile: true });
+  await p.screenshot({ path: OUT + '/phone-signin.png' });
+  await signIn(p, 'tom');
+  await p.screenshot({ path: OUT + '/phone-rep-command.png', fullPage: true });
+  await visit(p, 'calls', 'phone-calls');
+  await p.click('#view tbody tr'); await sleep(400); await p.screenshot({ path: OUT + '/phone-call-sheet.png' });
+  errs.push(...p.errors);
+  const pa = await page(browser, { viewport: { width: 390, height: 844 }, mobile: true }); await signIn(pa, 'evan');
+  await visit(pa, 'command', 'phone-admin-command'); await visit(pa, 'campaigns'); await pa.click('#view tbody tr'); await sleep(400); await pa.screenshot({ path: OUT + '/phone-campaign.png', fullPage: true });
+  errs.push(...pa.errors);
+
+  // Sign out
+  await a.click('[data-act="whoMenu"]'); await sleep(150); await a.click('.pop [data-act="signOut"]'); await sleep(300);
+  ok((await text(a, '#view')).includes('Sign in to Kestrel Command'), 'sign out returns to sign-in');
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  console.log('ERRORS:', errs.length ? Array.from(new Set(errs)).join('\n') : 'none');
+  await browser.close();
+  process.exit(fail || errs.length ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
