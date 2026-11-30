@@ -76,9 +76,9 @@ function bookingForm(pre) {
     '<div class="row">' + field('Their job title', '<input class="field" data-k="bk_role" value="' + esc(x.role || '') + '" placeholder="For example: Managing Director">') + field('Call date and time', '<input class="field" type="datetime-local" data-k="bk_when" value="' + when + '">') + '</div>' +
     '<div class="row">' + field('Company size', '<select class="field" data-k="bk_size">' + ['1–9', '10–49', '50–99', '100–249', '250+'].map(v => opt(v, v + ' staff', x.size || '10–49')).join('') + '</select>') + field('When they want to act', '<select class="field" data-k="bk_timing">' + ['This quarter', 'Next 3 months', 'Within 6 months', 'Later'].map(v => opt(v, v)).join('') + '</select>') + '</div>' +
     field('The need, in their words', '<input class="field" data-k="bk_need" placeholder="For example: contract ends in March, unhappy with response times">') +
-    field('Notes for the client', '<textarea class="field" data-k="bk_notes" rows="3" placeholder="Anything that helps the client prepare"></textarea>') +
+    field('Notes for the client', '<textarea class="field" data-k="bk_notes" rows="3" placeholder="Anything that helps the client prepare">' + esc(x.notes || '') + '</textarea>') +
     '<p class="muted" style="font-size:13px">It goes to your team leader for a quality check, then to the client.</p></div>';
-  openSheet(sheet('Book a call', x.firm ? esc(x.firm) + ' said yes. Fill in the details while they’re fresh.' : 'For a client', body, '<button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="saveBooking">' + icon('check') + 'Save booking</button>'), { label: 'New booking' });
+  openSheet(sheet('Book a call', x.firm ? esc(x.firm) + ' said yes. ' + (x.notes ? 'The notes are filled in from the call summary; check them and add the time and their need.' : 'Fill in the details while they’re fresh.') : 'For a client', body, '<button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="saveBooking">' + icon('check') + 'Save booking</button>'), { label: 'New booking' });
 }
 let findTimer = 0;
 function bookingLookup(q) {

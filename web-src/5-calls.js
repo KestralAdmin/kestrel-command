@@ -41,17 +41,31 @@ async function callById(id) {
   if (!r || r.body === undefined) { const q = await sb.from('calls_feed').select('*').eq('id', id).maybeSingle(); r = q.data; }
   return r;
 }
+/* Trellus writes its AI summary into the HubSpot call notes, and the transcript too when that's switched on in Trellus. */
+function splitNotes(text) {
+  text = text || '';
+  const m = /^[ \t]*(?:call\s+)?transcript\b[ \t]*:?[ \t]*(.*)$/im.exec(text);
+  if (!m) return { summary: text.trim(), transcript: '' };
+  return { summary: text.slice(0, m.index).trim(), transcript: (m[1] + '\n' + text.slice(m.index + m[0].length)).trim() };
+}
+function transcriptHtml(t) {
+  return '<div class="transcript">' + t.split('\n').filter(l => l.trim()).map(l => {
+    const m = /^\s*([A-Za-z][^:\n]{0,39}?)(\s*\([^)]*\))?:\s+(.*)$/.exec(l);
+    return m ? '<p><b>' + esc(m[1]) + '</b>' + (m[2] ? '<span class="s"> ' + esc(m[2].trim()) + '</span>' : '') + ' ' + esc(m[3]) + '</p>' : '<p>' + esc(l) + '</p>';
+  }).join('') + '</div>';
+}
 async function callSheet(id) {
   const c = await callById(id); if (!c) { toast('That call isn’t available.'); return; }
   UI.sheet = { kind: 'call', id };
   const rv = await sb.from('call_reviews').select('*').eq('call_id', id).order('created_at', { ascending: false });
   const reviews = rv.data || [];
-  const notes = htmlToText(c.body);
+  const notes = splitNotes(htmlToText(c.body));
   const rec = httpsOnly(c.recording_url), hsLink = c.contact_id ? hubspotUrl('contact', c.contact_id) : null;
   const canReview = can('calls.review') && c.user_id && c.user_id !== S.me.id && inScope(c.user_id);
   let body = '<dl class="kv"><dt>Called by</dt><dd>' + esc(c.user_id ? userName(c.user_id) : 'HubSpot user not linked') + '</dd><dt>When</dt><dd>' + esc(fDT(c.ts)) + ' · ' + esc(fDur(c.duration_ms)) + '</dd><dt>Contact</dt><dd>' + esc([c.contact_name, c.contact_role].filter(Boolean).join(', ') || '—') + '</dd><dt>Company</dt><dd>' + esc(c.company_name || '—') + (c.company_size ? ' · ' + esc(c.company_size) + ' staff' : '') + '</dd><dt>Number</dt><dd class="num">' + esc(c.contact_phone || c.to_number || '—') + '</dd><dt>Outcome</dt><dd>' + catPill(c.category) + '</dd></dl>' +
     '<div class="actions mt">' + (rec ? '<a class="btn" href="' + esc(rec) + '" target="_blank" rel="noopener">' + icon('play') + 'Play recording</a>' : '') + (hsLink ? '<a class="btn" href="' + esc(hsLink) + '" target="_blank" rel="noopener">' + icon('out') + 'Open in HubSpot</a>' : '') + (can('booking.create') && (c.user_id === S.me.id || can('scope.all')) ? '<button class="btn primary" data-act="bookFromCall" data-id="' + esc(c.id) + '">' + icon('cal') + 'Book a call from this</button>' : '') + '</div>' +
-    '<h3 class="mt-l">Summary and notes</h3>' + (notes ? '<div class="prose pre">' + esc(notes) + '</div>' : '<p class="muted">No notes on this call.</p>');
+    '<h3 class="mt-l">Summary and notes</h3>' + (notes.summary ? '<div class="prose pre">' + esc(notes.summary) + '</div>' : '<p class="muted">' + (notes.transcript ? 'No summary on this call.' : 'No notes on this call. Trellus adds its summary here once it’s set to log it to HubSpot.') + '</p>') +
+    (notes.transcript ? '<details class="tx mt"><summary>' + icon('book') + 'Transcript</summary>' + transcriptHtml(notes.transcript) + '</details>' : '');
   body += '<h3 class="mt-l">Reviews</h3>' + (reviews.length ? '<div class="timeline">' + reviews.map(r => '<div class="tl"><i></i><div><b>' + esc(userName(r.reviewer_id)) + '</b> <span class="s">' + esc(fDT(r.created_at)) + '</span><div class="chips">' + REVIEW_POINTS.filter(p => r.scores && r.scores[p[0]]).map(p => '<span class="pill">' + esc(p[1]) + ' ' + r.scores[p[0]] + '/5</span>').join('') + '</div>' + (r.comment ? '<div class="s" style="margin-top:6px">' + esc(r.comment) + '</div>' : '') + '</div></div>').join('') + '</div>' : '<p class="muted">Not reviewed yet.</p>');
   if (canReview) body += '<div class="form mt"><p class="s" style="margin:0">Score each point from 1 to 5.</p><div class="scores">' + REVIEW_POINTS.map(p => '<label><span>' + esc(p[1]) + '</span><select class="field" data-score="' + p[0] + '">' + opt('', '—') + [1, 2, 3, 4, 5].map(n => opt(n, String(n))).join('') + '</select></label>').join('') + '</div>' + field('What to keep or change', '<textarea class="field" data-k="rv_comment" rows="2"></textarea>') + '<div><button class="btn primary" data-act="saveReview" data-id="' + esc(c.id) + '" data-user="' + esc(c.user_id) + '">Save review</button></div></div>';
   openSheet(sheet(c.company_name || c.contact_name || 'Call', esc(fDT(c.ts)) + ' · ' + catPill(c.category), body, '<button class="btn" data-act="close">Close</button>'), { label: 'Call', wide: true });

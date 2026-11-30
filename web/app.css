@@ -424,3 +424,13 @@ code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:rgba(255
 @keyframes bootin{to{opacity:1}}
 @keyframes bootrun{from{translate:-100% 0}to{translate:250% 0}}
 @keyframes bootfail{to{opacity:0;visibility:hidden}}
+
+/* Call transcript */
+details.tx{border:1px solid var(--stroke);border-radius:14px;background:rgba(0,0,0,.16)}
+details.tx>summary{display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:pointer;font-weight:600;list-style:none}
+details.tx>summary::-webkit-details-marker{display:none}
+details.tx>summary svg{width:16px;height:16px}
+.transcript{max-height:420px;overflow:auto;padding:2px 14px 12px;font-size:14px;line-height:1.55}
+.transcript p{margin:0 0 8px}
+.transcript b{color:var(--ink)}
+.transcript .s{color:var(--faint);font-size:12px}

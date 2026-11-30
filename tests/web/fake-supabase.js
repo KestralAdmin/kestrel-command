@@ -37,7 +37,7 @@
       for (let k = 0; k < c; k++) {
         const ts = day + 9 * HOUR + Math.floor(k * (7.5 * HOUR / c)); if (ts > now) continue;
         const cat = cats[(k + d) % cats.length];
-        db.hs_calls.push({ id: 'call' + (++ci), owner_id: owner, ts: iso(ts), title: 'Call', body: CONV(cat) ? '<p><b>Summary:</b> Spoke to the MD about their IT support.</p><ul><li>Contract ends in March</li><li>Wants a quote</li></ul>' : null, disposition: 'g-' + cat, status: 'COMPLETED', direction: 'OUTBOUND', duration_ms: CONV(cat) ? 120000 + k * 1000 : 9000, recording_url: CONV(cat) ? 'https://recordings.example/call' + ci + '.mp3' : null, to_number: '+44 1632 960' + String(100 + (k % 40)), contact_id: 'ct' + (k % 40), company_id: null, category: cat, hs_updated_at: iso(ts) });
+        db.hs_calls.push({ id: 'call' + (++ci), owner_id: owner, ts: iso(ts), title: 'Call', body: CONV(cat) ? '<p><b>Summary:</b> Spoke to the MD about their IT support.</p><ul><li>Contract ends in March</li><li>Wants a quote</li></ul>' + (cat === 'meeting' ? '<p>Transcript:</p><p>Rep (0.0 - 4.2): Hi, it’s Tom from Kestrel. Have I caught you at a bad time?</p><p>Prospect (4.5 - 9.1): Go on, you’ve got a minute.</p>' : '') : null, disposition: 'g-' + cat, status: 'COMPLETED', direction: 'OUTBOUND', duration_ms: CONV(cat) ? 120000 + k * 1000 : 9000, recording_url: CONV(cat) ? 'https://recordings.example/call' + ci + '.mp3' : null, to_number: '+44 1632 960' + String(100 + (k % 40)), contact_id: 'ct' + (k % 40), company_id: null, category: cat, hs_updated_at: iso(ts) });
       }
     }
   }

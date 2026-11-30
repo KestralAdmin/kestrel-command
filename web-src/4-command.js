@@ -1,8 +1,23 @@
 /* ---------- Command (dashboard) ---------- */
 const VIEWS = {};
 
+/* Calls whose outcome counts as a meeting (Trellus's "Meeting booked", say) that the caller hasn't booked for a client yet. */
+const toBook = { key: '', rows: null };
+function meetingsToBook() {
+  const u = S.me; if (!u || S.viewAs || !can('booking.create')) return [];
+  const key = u.id + ':' + S.loadedAt + ':' + (syncState().last_ok || '');
+  if (toBook.key !== key) {
+    toBook.key = key;
+    sb.from('calls_feed').select('id, ts, category, contact_name, contact_role, company_name, contact_id, company_size').eq('user_id', u.id).eq('category', 'meeting').gte('ts', iso(now() - 7 * DAY)).order('ts', { ascending: false }).limit(20)
+      .then(r => { const was = JSON.stringify(toBook.rows); toBook.rows = r.data || []; if (JSON.stringify(toBook.rows) !== was && !S.gate && $('#sheet').hidden && UI.route === 'command') renderView(); });
+  }
+  const booked = new Set(D('bookings').map(b => b.hubspot_call_id).filter(Boolean));
+  return (toBook.rows || []).filter(c => !booked.has(c.id));
+}
 function alerts() {
   const u = viewer(), sc = scopeIds(), out = [];
+  const tb = meetingsToBook();
+  if (tb.length) out.push({ lvl: 'w', ic: 'cal', t: tb.length === 1 ? 'Finish booking ' + (tb[0].company_name || tb[0].contact_name || 'your meeting') : tb.length + ' meetings to finish booking', s: 'Logged as a meeting from your call ' + ago(T(tb[0].ts)) + '. The details are filled in from the call.', go: 'book', id: tb[0].id });
   const inS = id => !sc || sc.has(id);
   const qa = D('bookings').filter(b => b.qa_status === 'pending' && inS(b.setter_id) && (b.setter_id !== u.id || u.role === 'admin'));
   if (can('qa.review') && qa.length) out.push({ lvl: 'w', ic: 'check', t: qa.length + (qa.length === 1 ? ' booking needs' : ' bookings need') + ' a quality check', s: 'Oldest booked ' + ago(Math.min(...qa.map(b => T(b.created_at)))) + '. Check within 2 hours.', go: 'bookings', seg: 'qa' });
@@ -135,5 +150,6 @@ function recentConversations(uid) {
   }
   if (recentCache.rows === null) return '<p class="muted">Loading…</p>';
   if (!recentCache.rows.length) return empty('No conversations in the last 14 days.');
-  return '<div class="list">' + recentCache.rows.map(c => '<div class="li"><span class="grow"><span class="t">' + esc(c.company_name || c.contact_name || 'Unknown') + '</span><span class="s">' + esc([c.contact_name, c.contact_role].filter(Boolean).join(', ')) + ' · ' + esc(fDT(c.ts)) + '</span></span>' + catPill(c.category) + (can('booking.create') ? '<button class="btn sm" data-act="bookFromCall" data-id="' + esc(c.id) + '">Book</button>' : '') + '</div>').join('') + '</div>';
+  const bookedCalls = new Set(D('bookings').map(b => b.hubspot_call_id).filter(Boolean));
+  return '<div class="list">' + recentCache.rows.map(c => '<div class="li"><span class="grow"><span class="t">' + esc(c.company_name || c.contact_name || 'Unknown') + '</span><span class="s">' + esc([c.contact_name, c.contact_role].filter(Boolean).join(', ')) + ' · ' + esc(fDT(c.ts)) + '</span></span>' + catPill(c.category) + (bookedCalls.has(c.id) ? '<span class="pill g">Booked</span>' : can('booking.create') ? '<button class="btn sm' + (c.category === 'meeting' ? ' primary' : '') + '" data-act="bookFromCall" data-id="' + esc(c.id) + '">' + (c.category === 'meeting' ? 'Finish booking' : 'Book') + '</button>' : '') + '</div>').join('') + '</div>';
 }

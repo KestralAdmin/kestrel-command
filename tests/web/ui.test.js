@@ -85,6 +85,8 @@ async function visit(pg, route, shot) { await pg.evaluate(r => { location.hash =
   await a.keyboard.press('Escape');
   // Admin: integrations, invite
   await visit(a, 'admin'); await a.click('[data-act="seg"][data-v="integrations"]'); await sleep(300);
+  await sleep(300);
+  ok(/With a recording/.test(await text(a, '#view')), 'Trellus card shows what’s coming through from HubSpot');
   await a.screenshot({ path: OUT + '/admin-integrations.png', fullPage: true });
   await a.click('[data-act="loadOutcomes"]'); await sleep(400);
   ok((await a.$$('[data-disp]')).length >= 4, 'outcomes loaded for mapping');
@@ -146,6 +148,12 @@ async function visit(pg, route, shot) { await pg.evaluate(r => { location.hash =
   await r.click('#sheet [data-act="close"]'); await sleep(200);
   await r.click('[data-act="wHide"]'); await sleep(200);
   ok(!(await text(r, '#view')).includes('Getting started'), 'checklist can be hidden');
+  await sleep(300);
+  ok(/Finish booking|to finish booking/.test(await text(r, '#view')), 'meetings logged from calls ask to be booked');
+  await r.click('[data-act="goAlert"][data-go="book"]'); await sleep(500);
+  ok((await r.inputValue('[data-k="bk_notes"]')).includes('Spoke to the MD'), 'booking notes filled in from the call summary');
+  ok(!(await r.inputValue('[data-k="bk_notes"]')).includes('Transcript'), 'booking notes leave out the transcript');
+  await r.keyboard.press('Escape'); await sleep(200);
   ok(await tabs(r) === 'command,calls,bookings,earnings,playbook', 'rep tabs: ' + await tabs(r));
   await r.screenshot({ path: OUT + '/rep-command.png', fullPage: true });
   await visit(r, 'admin');
@@ -153,6 +161,10 @@ async function visit(pg, route, shot) { await pg.evaluate(r => { location.hash =
   await visit(r, 'calls'); await sleep(300);
   const repCalls = await r.evaluate(() => [...document.querySelectorAll('#view tbody tr')].every(tr => tr.innerText.includes('Tom')));
   ok(repCalls, 'rep sees only own calls');
+  await r.evaluate(() => { const tr = [...document.querySelectorAll('#view tbody tr')].find(t => /meeting/i.test(t.innerText)); if (tr) tr.click(); }); await sleep(500);
+  ok(await r.evaluate(() => !!document.querySelector('#sheet details.tx .transcript b')), 'call shows the Trellus transcript with speakers');
+  await r.screenshot({ path: OUT + '/call-transcript.png' });
+  await r.keyboard.press('Escape'); await sleep(200);
   await r.click('#view tbody tr'); await sleep(400);
   await r.click('#sheet [data-act="bookFromCall"]'); await sleep(400);
   ok((await r.inputValue('[data-k="bk_firm"]')).length > 0, 'booking prefilled from call');
