@@ -87,6 +87,8 @@ For each rep:
 
 To remove someone, open their account and click **Switch account off**. Their history stays.
 
+To change someone's sign-in email, open their account and click **Change sign-in email**. To change your own, click your name at the top and choose **Change my sign-in email** (it asks for your current password).
+
 ### 8. Settings worth checking
 
 **Admin › Settings**: prices, setter pay, targets, how long clients have to reject a call (default 48 hours), VAT warning level and the email footer.

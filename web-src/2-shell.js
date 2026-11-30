@@ -88,7 +88,7 @@ function whoMenuHtml() {
     for (const r of ['admin', 'manager', 'lead', 'rep']) for (const u of D('profiles').filter(x => x.role === r && x.active)) h += '<button class="mi" data-act="previewAs" data-id="' + esc(u.id) + '"' + (v.id === u.id ? ' aria-current="true"' : '') + '>' + avatar(u, 24) + '<span>' + esc(u.name) + '</span><span class="pill" style="margin-left:auto">' + esc(ROLES[u.role].short) + '</span></button>';
     h += '</div>';
   }
-  h += '<div class="pop-sec">Account</div><button class="mi" data-act="changePw">' + icon('key') + 'Change my password</button><button class="mi" data-act="signOut">' + icon('arrow') + 'Sign out</button>';
+  h += '<div class="pop-sec">Account</div><button class="mi" data-act="openWelcome">' + icon('book') + 'Getting started</button><button class="mi" data-act="changeEmail">' + icon('mail') + 'Change my sign-in email</button><button class="mi" data-act="changePw">' + icon('key') + 'Change my password</button><button class="mi" data-act="signOut">' + icon('arrow') + 'Sign out</button>';
   return h;
 }
 function moreMenuHtml() {

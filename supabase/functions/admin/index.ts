@@ -1,5 +1,6 @@
 // Account management: first-run owner setup, inviting people, sign-in links, switching accounts off, integration keys.
-import { adminClient, audit, env, getCaller, handle, HttpError, json, randomToken, readBody, requirePerm, setSecret, getSecret, siteUrl } from '../_shared/util.ts';
+import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
+import { adminClient, audit, env, getCaller, handle, HttpError, json, randomToken, readBody, requirePerm, secretKey, setSecret, getSecret, siteUrl } from '../_shared/util.ts';
 import { HubSpot } from '../_shared/hubspot.ts';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -88,6 +89,33 @@ Deno.serve(handle(async (req) => {
     await db.from('profiles').update({ active }).eq('id', id);
     await audit(db, caller.id, active ? 'Switched account on' : 'Switched account off', p.name);
     return json({ ok: true });
+  }
+
+  // Change a sign-in email. Your own needs your current password; someone else's needs account management.
+  if (action === 'set_email') {
+    const id = String(body.user_id || caller.id);
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) throw new HttpError(400, 'Enter a valid email address.');
+    const self = id === caller.id;
+    if (!self) requirePerm(caller, 'users.manage');
+    const { data: p } = await db.from('profiles').select('id, name, email, is_owner').eq('id', id).maybeSingle();
+    if (!p) throw new HttpError(404, 'Account not found.');
+    if (p.is_owner && !self) throw new HttpError(403, 'Only the owner can change the owner’s email.');
+    if (p.email === email) return json({ ok: true, email });
+    const { data: taken } = await db.from('profiles').select('id').eq('email', email).maybeSingle();
+    if (taken) throw new HttpError(409, 'Someone already signs in with that email.');
+    if (self) {
+      const check = createClient(env('SUPABASE_URL') || '', secretKey(), { auth: { persistSession: false, autoRefreshToken: false } });
+      const { error: pe } = await check.auth.signInWithPassword({ email: p.email, password: String(body.password || '') });
+      if (pe) throw new HttpError(403, 'Your current password isn’t right.');
+      try { await check.auth.signOut({ scope: 'local' }); } catch { /* the check session simply expires */ }
+    }
+    const { error } = await db.auth.admin.updateUserById(id, { email, email_confirm: true });
+    if (error) throw new HttpError(400, error.message);
+    const { error: ue } = await db.from('profiles').update({ email }).eq('id', id);
+    if (ue) throw new HttpError(500, ue.message);
+    await audit(db, caller.id, 'Changed sign-in email', `${p.name}: ${p.email} to ${email}`);
+    return json({ ok: true, email });
   }
 
   if (action === 'delete') {

@@ -57,6 +57,11 @@ async function visit(pg, route, shot) { await pg.evaluate(r => { location.hash =
   await a.fill('[data-k="si_email"]', 'evan@kestrel.test'); await a.fill('[data-k="si_pw"]', 'wrong'); await a.click('[data-form="signin"] [type="submit"]'); await sleep(300);
   ok((await text(a, '#view')).includes('don’t match'), 'wrong password message');
   await signIn(a, 'evan');
+  ok((await text(a, '#sheet')).includes('Welcome to Kestrel Command, Evan'), 'first sign-in opens the welcome guide');
+  ok((await a.$$('#sheet .wstep')).length >= 8, 'owner sees their first steps');
+  await a.screenshot({ path: OUT + '/admin-welcome.png' });
+  await a.click('#sheet [data-act="close"]'); await sleep(200);
+  ok((await text(a, '#view')).includes('Getting started'), 'checklist card on the dashboard');
   ok((await tabs(a)).startsWith('command'), 'admin signed in: ' + await tabs(a));
   const all = ['command', 'calls', 'bookings', 'clients', 'campaigns', 'team', 'money', 'reports', 'pipeline', 'compliance', 'earnings', 'playbook', 'admin'];
   for (const r of all) { const t = await visit(a, r, 'admin-' + r); ok(t.length > 50 && !t.includes('Something went wrong'), 'admin ' + r + ' renders'); }
@@ -128,6 +133,10 @@ async function visit(pg, route, shot) { await pg.evaluate(r => { location.hash =
 
   // Rep
   const r = await page(browser); await signIn(r, 'tom');
+  ok((await text(r, '#sheet')).includes('Book anyone who says yes'), 'rep welcome guide explains their day');
+  await r.click('#sheet [data-act="close"]'); await sleep(200);
+  await r.click('[data-act="wHide"]'); await sleep(200);
+  ok(!(await text(r, '#view')).includes('Getting started'), 'checklist can be hidden');
   ok(await tabs(r) === 'command,calls,bookings,earnings,playbook', 'rep tabs: ' + await tabs(r));
   await r.screenshot({ path: OUT + '/rep-command.png', fullPage: true });
   await visit(r, 'admin');
@@ -178,6 +187,12 @@ async function visit(pg, route, shot) { await pg.evaluate(r => { location.hash =
   const pa = await page(browser, { viewport: { width: 390, height: 844 }, mobile: true }); await signIn(pa, 'evan');
   await visit(pa, 'command', 'phone-admin-command'); await visit(pa, 'campaigns'); await pa.click('#view tbody tr'); await sleep(400); await pa.screenshot({ path: OUT + '/phone-campaign.png', fullPage: true });
   errs.push(...pa.errors);
+
+  // Change own sign-in email
+  await a.click('[data-act="whoMenu"]'); await sleep(150); await a.click('.pop [data-act="changeEmail"]'); await sleep(200);
+  await a.fill('[data-k="ce_email"]', 'evan@kestrelcollective.co.uk'); await a.fill('[data-k="ce_pw"]', 'password123!');
+  await a.click('[data-form="changeEmail"] [type="submit"]'); await sleep(500);
+  ok((await text(a, '#toast')).includes('evan@kestrelcollective.co.uk'), 'owner changes their sign-in email');
 
   // Sign out
   await a.click('[data-act="whoMenu"]'); await sleep(150); await a.click('.pop [data-act="signOut"]'); await sleep(300);

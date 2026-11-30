@@ -387,3 +387,20 @@ code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:rgba(255
 .head .actions .pill{height:32px}
 
 .cols-start{align-items:start}.col-stack{display:flex;flex-direction:column;gap:14px}.col-stack>.card.mt{margin-top:0}
+
+/* Getting started */
+.welcome-card{margin-bottom:14px;border-color:rgba(254,105,36,.28)}
+.wsteps{display:flex;flex-direction:column}
+.wstep{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 2px;border-bottom:1px solid rgba(242,233,223,.06)}
+.wstep:last-child{border-bottom:0}
+.wtick{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--stroke2);display:grid;place-items:center;color:transparent}
+.wtick svg{width:14px;height:14px}
+.wstep.done .wtick{background:var(--good);border-color:var(--good);color:#0a0d10}
+.wstep .t{display:block;font-weight:600;font-size:14px}
+.wstep.done .t{color:var(--muted)}
+.wstep .s{display:block;font-size:12.5px;color:var(--muted)}
+.welcome-intro p{margin:0 0 10px;color:var(--ink2);font-size:14.5px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 14px}
+.flow span{padding:5px 10px;border-radius:999px;border:1px solid var(--stroke2);font-size:12.5px;color:var(--ink2);background:rgba(255,255,255,.04)}
+.flow i{color:var(--faint);font-style:normal}
+@media (max-width:640px){.wstep{grid-template-columns:24px minmax(0,1fr)}.wstep>.btn{grid-column:2;justify-self:start}}

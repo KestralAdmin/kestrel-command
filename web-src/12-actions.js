@@ -37,6 +37,9 @@ const ACT = {
   exitPreview: () => { S.viewAs = null; UI.client = null; UI.sub = {}; UI.calls.key = ''; renderAll(); },
   signOut: async () => { closePop(); closeSheet(); await sb.auth.signOut(); },
   changePw: () => { closePop(); openSheet(sheet('Change my password', '', '<form class="form" data-form="changePw"><div class="row">' + field('New password', '<input class="field" type="password" data-k="cp_pw" autocomplete="new-password" minlength="10" autofocus>') + field('Type it again', '<input class="field" type="password" data-k="cp_pw2" autocomplete="new-password" minlength="10">') + '</div><p class="s" style="margin:0">At least 10 characters.</p><div><button class="btn primary" type="submit">Save</button></div></form>'), { label: 'Change password' }); },
+  changeEmail: () => { closePop(); openSheet(sheet('Change my sign-in email', 'Now: ' + esc(S.me.email), '<form class="form" data-form="changeEmail">' + field('New email', '<input class="field" type="email" data-k="ce_email" autocomplete="email" required autofocus>') + field('Your current password', '<input class="field" type="password" data-k="ce_pw" autocomplete="current-password" required>') + '<p class="s" style="margin:0">Your password stays the same. Only the email you sign in with changes.</p><div><button class="btn primary" type="submit">Change email</button></div></form>'), { label: 'Change email' }); },
+  adminEmail: el => { const u = byId('profiles', el.dataset.id); if (!u) return; openSheet(sheet('Change ' + u.name + '’s sign-in email', 'Now: ' + esc(u.email), '<div class="form">' + field('New email', '<input class="field" type="email" data-k="ae_email" autofocus>') + '<p class="s" style="margin:0">Their password stays the same. Tell them to sign in with the new email.</p></div>', '<button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="saveAdminEmail" data-id="' + esc(u.id) + '">Change email</button>'), { label: 'Change email' }); },
+  saveAdminEmail: async el => { const u = byId('profiles', el.dataset.id), email = val('ae_email').toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Enter a valid email address.'); return; } await act(el, async () => { await fn('admin', { action: 'set_email', user_id: u.id, email }); await loadTable('profiles'); closeSheet(); renderAll(); toast(u.name + ' now signs in with ' + email + '.'); }); },
   goAlert: el => { const r = el.dataset.go; if (el.dataset.seg) UI.sub[r] = el.dataset.seg; if (r === 'clients' && el.dataset.id) UI.client = el.dataset.id; go(r); if (r === 'bookings' && el.dataset.id) bookingSheet(el.dataset.id); },
   goIntegrations: () => { UI.sub.admin = 'integrations'; go('admin'); },
   seg: async el => {
@@ -134,6 +137,12 @@ function copyText(el) {
   if (!el) return; const text = el.value != null ? el.value : el.textContent;
   try { navigator.clipboard.writeText(text).then(() => toast('Copied.'), () => { selectEl(el); toast('Press Ctrl+C or ⌘C to copy.'); }); } catch (e) { selectEl(el); toast('Press Ctrl+C or ⌘C to copy.'); }
 }
+async function doChangeEmail(btn) {
+  const email = val('ce_email').toLowerCase(), pw = ($('[data-k="ce_pw"]') || {}).value || '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Enter a valid email address.'); return; }
+  if (!pw) { toast('Enter your current password.'); return; }
+  await act(btn, async () => { await fn('admin', { action: 'set_email', user_id: S.me.id, email, password: pw }); await loadTable('profiles'); S.me = byId('profiles', S.me.id) || S.me; closeSheet(); renderAll(); toast('Done. Sign in with ' + email + ' from now on.'); });
+}
 function selectEl(el) { if (el.select) { el.focus(); el.select(); } else { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } }
 
 const CHG = {
@@ -171,7 +180,7 @@ document.addEventListener('input', e => {
 document.addEventListener('submit', e => {
   const f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault();
   const btn = f.querySelector('[type="submit"]'), k = f.dataset.form;
-  ({ signin: doSignin, setup: doSetup, setPassword: doSetPassword, changePw: doChangePw }[k] || (() => {}))(btn);
+  ({ signin: doSignin, setup: doSetup, setPassword: doSetPassword, changePw: doChangePw, changeEmail: doChangeEmail }[k] || (() => {}))(btn);
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (popEl) closePop(); else closeSheet(); return; }

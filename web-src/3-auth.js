@@ -81,6 +81,7 @@ async function enterAppInner() {
   subscribe();
   S.gate = null;
   renderAll();
+  maybeWelcome();
 }
 
 async function boot() {
