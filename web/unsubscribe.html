@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Unsubscribe</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  /* VOICE plain and respectful: one clear action, no persuasion
+     IDEA a short printed opt-out slip
+     PICTURE the confirmation itself
+     COLOUR white ground, near-black ink, one dark accent for the button
+     TYPE system sans
+     LAYOUT one centred column, phone first */
+  :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1013);--ink:light-dark(#14161a,#f2efe9);--muted:light-dark(#5b5f67,#a3a7ae);--line:light-dark(#e3e4e7,#2a2d33);--btn:light-dark(#14161a,#f2efe9);--btnInk:light-dark(#ffffff,#14161a)}
+  :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:24px}
+  main{max-width:440px;width:100%;border:1px solid var(--line);border-radius:18px;padding:28px}
+  h1{font-size:26px;line-height:1.15;margin:0 0 10px}
+  p{margin:0 0 14px;color:var(--muted)}
+  button{min-height:48px;width:100%;border:0;border-radius:12px;background:var(--btn);color:var(--btnInk);font:600 16px system-ui,sans-serif;cursor:pointer}
+  button:focus-visible{outline:3px solid #fe6924;outline-offset:2px}
+  button[disabled]{opacity:.6}
+  .ok{color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Stop these emails</h1>
+  <p id="msg">Confirm and we won’t email <b id="who">this address</b> again.</p>
+  <button id="go" type="button">Unsubscribe</button>
+</main>
+<script src="config.js"></script>
+<script>
+{
+  const q = new URLSearchParams(location.search), e = q.get('e') || '', t = q.get('t') || '';
+  const cfg = window.KESTREL || {};
+  const who = document.getElementById('who'), msg = document.getElementById('msg'), btn = document.getElementById('go'), title = document.getElementById('title');
+  try { const s = e.replace(/-/g, '+').replace(/_/g, '/'); who.textContent = decodeURIComponent(escape(atob(s + '==='.slice((s.length + 3) % 4)))); } catch (err) { who.textContent = 'this address'; }
+  if (!e || !t || !cfg.supabaseUrl) { btn.disabled = true; msg.textContent = 'This link isn’t complete. Reply to the email with STOP and we’ll remove you.'; }
+  btn.addEventListener('click', async () => {
+    btn.disabled = true; btn.textContent = 'Working…';
+    try {
+      const r = await fetch(cfg.supabaseUrl + '/functions/v1/unsubscribe', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseKey || '' }, body: JSON.stringify({ e, t }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'That didn’t work.');
+      title.textContent = 'You’re unsubscribed';
+      msg.className = 'ok'; msg.textContent = 'We won’t email you again. Sorry for the bother.';
+      btn.remove();
+    } catch (err) { msg.textContent = (err && err.message) || 'That didn’t work. Reply to the email with STOP and we’ll remove you.'; btn.disabled = false; btn.textContent = 'Try again'; }
+  });
+}
+</script>
+</body>
+</html>
