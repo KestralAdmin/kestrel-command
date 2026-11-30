@@ -80,6 +80,7 @@ function syncChip() {
   if (!st.last_run) return '';
   return '<span class="pill ' + (st.error ? 'r' : '') + '" title="HubSpot sync">' + icon('sync') + (st.error ? 'Sync problem' : 'HubSpot synced ' + esc(ago(st.last_ok || st.last_run))) + '</span>' + (can('sync.run') ? '<button class="btn sm ghost" data-act="syncNow">Sync now</button>' : '');
 }
+function boardBtn() { return '<button class="btn" data-act="openBoard" data-tour="board">' + icon('tv') + 'Wallboard</button>'; }
 function startCallingBtn() { const u = hubspotUrl(); return '<a class="btn primary" data-tour="call" href="' + esc(u || 'https://app.hubspot.com/') + '" target="_blank" rel="noopener">' + icon('phone') + 'Call in HubSpot</a>'; }
 
 VIEWS.command = () => {
@@ -106,7 +107,7 @@ VIEWS.command = () => {
     const members = scopedPeople().filter(x => x.role === 'rep'), tgt = sum(members, m => m.target_dials || G.dials) || G.dials;
     const qa = D('bookings').filter(b => b.qa_status === 'pending' && ids.has(b.setter_id) && b.setter_id !== u.id);
     const wkB = bookingsBy(ids, wk).length, wkT = G.bookingsWeek * Math.max(1, members.length);
-    return head(hello, esc(date) + '. Your team: ' + (members.map(m => esc(firstName(m.name))).join(', ') || 'nobody yet') + '.', '<a class="btn primary" href="#bookings" data-act="goAlert" data-go="bookings" data-seg="qa">' + icon('check') + 'Quality-check bookings</a>' + syncChip()) +
+    return head(hello, esc(date) + '. Your team: ' + (members.map(m => esc(firstName(m.name))).join(', ') || 'nobody yet') + '.', '<a class="btn primary" href="#bookings" data-act="goAlert" data-go="bookings" data-seg="qa">' + icon('check') + 'Quality-check bookings</a>' + boardBtn() + syncChip()) +
       '<div class="kpis">' + kpiRing('Team dials today', td.dials + '<small>/ ' + tgt + '</small>', members.length + ' setters', td.dials / tgt, COL.s1) +
       kpi('Team conversations today', String(td.conversations), td.dials ? pct(td.conversations, td.dials) + '% of dials' : '—') +
       kpi('Waiting for your check', String(qa.length), qa.length ? 'Oldest booked ' + ago(Math.min(...qa.map(b => T(b.created_at)))) : 'All checked') +
@@ -125,7 +126,7 @@ VIEWS.command = () => {
   const actual = shown.map(p => p.t <= cur ? monthSales(monthKey(p.t)) : null);
   const clients = D('clients').filter(c => c.status === 'active');
   const td = totals(statsFor(null, today, today));
-  return head(hello, esc(date) + '. ' + (plan != null ? 'This month’s plan is ' + gbp(plan) + ' in sales; you’re at ' + gbp(sales) + '.' : 'Here’s the business today.'), syncChip() + startCallingBtn()) +
+  return head(hello, esc(date) + '. ' + (plan != null ? 'This month’s plan is ' + gbp(plan) + ' in sales; you’re at ' + gbp(sales) + '.' : 'Here’s the business today.'), syncChip() + boardBtn() + startCallingBtn()) +
     '<div class="kpis">' + (plan ? kpiRing('Sales this month', gbpk(sales), 'Plan ' + gbp(plan), sales / plan, COL.s2) : kpi('Sales this month', gbpk(sales), 'Invoiced plus accepted calls')) +
     kpi('Recurring monthly fees', gbpk(mrr()), D('clients').filter(c => c.plan === 'ongoing' && c.status === 'active').length + ' ongoing, ' + D('clients').filter(c => c.plan === 'pilot' && c.status === 'active').length + ' on pilot') +
     kpi('Qualified calls this month', String(accM), accRate != null ? accRate + '% accepted by clients' : 'None decided yet') +

@@ -67,6 +67,7 @@
     calls_feed: () => db.hs_calls.map(c => { const p = db.profiles.find(x => x.hubspot_owner_id === c.owner_id); const ct = db.hs_contacts.find(x => x.id === c.contact_id) || {}; const co = db.hs_companies.find(x => x.id === ct.company_id) || {}; return Object.assign({}, c, { user_id: p ? p.id : null, contact_name: [ct.first_name, ct.last_name].filter(Boolean).join(' ') || null, contact_role: ct.job_title || null, contact_email: ct.email || null, contact_phone: ct.phone || c.to_number, company_name: co.name || ct.company_name || null, company_size: co.employees || null, reviews: db.call_reviews.filter(r => r.call_id === c.id).length }); })
   };
   const log = window.__CALLS__ = [];
+  window.__DB__ = db;
   class Q {
     constructor(t) { this.t = t; this.f = []; this.mode = 'select'; this.ord = []; this.lim = null; this.rng = null; this.one = null; this.cnt = false; this.ret = false; }
     select(c, o) { if (this.mode === 'select') this.mode = 'select'; else this.ret = true; if (o && o.count) this.cnt = true; return this; }
@@ -96,13 +97,50 @@
       return { data: rows.map(r => Object.assign({}, r)), error: null, count: this.cnt ? total : null };
     }
   }
+  // The office wallboard, worked out from the fake tables the way the database function does it.
+  function fakeBoard(args) {
+    const b = window.__BOARD__;
+    if (args.p_token ? !(b && args.p_token === b.token) : !session) return { data: null, error: { message: 'This wallboard link has been turned off. Ask your admin for a new one.', code: '42501' } };
+    if (b && args.p_token) b.last_seen_at = new Date().toISOString();
+    const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+    const m0 = new Date(day0); m0.setDate(1);
+    const conv = ['conversation', 'interested', 'meeting', 'not_interested', 'do_not_call'];
+    const short = n => n.split(' ')[0] + (n.split(' ')[1] ? ' ' + n.split(' ')[1][0] + '.' : '');
+    const prof = id => db.profiles.find(p => p.id === id) || {};
+    const client = id => (db.clients.find(c => c.id === id) || {}).name;
+    const people = db.profiles.filter(p => p.active && (p.role === 'rep' || p.role === 'lead')).map(p => {
+      const calls = db.hs_calls.filter(c => c.owner_id === p.hubspot_owner_id && new Date(c.ts) >= day0);
+      return { id: p.id, name: short(p.name), colour: p.colour, role: p.role, target: p.target_dials, dials: calls.length, conversations: calls.filter(c => conv.includes(c.category)).length,
+        booked: db.bookings.filter(x => x.setter_id === p.id && new Date(x.created_at) >= day0).length,
+        accepted_month: db.bookings.filter(x => x.setter_id === p.id && x.decision === 'accepted' && x.decision_at && new Date(x.decision_at) >= m0).length };
+    }).sort((a, c) => c.booked - a.booked || c.dials - a.dials || a.name.localeCompare(c.name));
+    const events = [];
+    db.bookings.forEach(x => {
+      const base = { setter: prof(x.setter_id).name.split(' ')[0], colour: prof(x.setter_id).colour, client: client(x.client_id), call_at: x.call_at, qa_status: x.qa_status, decision: x.decision };
+      if (new Date(x.created_at) >= day0) events.push(Object.assign({ id: x.id + ':booked', kind: 'booked', at: x.created_at }, base));
+      if (x.decision === 'accepted' && x.decision_at && new Date(x.decision_at) >= day0) events.push(Object.assign({ id: x.id + ':accepted', kind: 'accepted', at: x.decision_at }, base));
+    });
+    events.sort((a, c) => new Date(c.at) - new Date(a.at));
+    const heat = {};
+    db.hs_calls.filter(c => new Date(c.ts) >= new Date(Date.now() - 28 * 864e5)).forEach(c => {
+      const t = new Date(c.ts), d = t.getDay() || 7, h = t.getHours(), k = d + ':' + h;
+      heat[k] = heat[k] || { d, h, dials: 0, conv: 0 }; heat[k].dials++; if (conv.includes(c.category)) heat[k].conv++;
+    });
+    return { data: { now: new Date().toISOString(), company: 'Kestrel', pay_per_call: 50, synced_at: new Date(Date.now() - 4 * 60000).toISOString(), people,
+      accepted_month: db.bookings.filter(x => x.decision === 'accepted' && x.decision_at && new Date(x.decision_at) >= m0).length, events: events.slice(0, 40), heat: Object.values(heat) }, error: null };
+  }
   let session = null; const listeners = [];
   const emit = (ev, s) => listeners.forEach(f => f(ev, s));
   window.supabase = {
     createClient() {
       return {
         from: t => new Q(t),
-        rpc: async (name) => { log.push('rpc ' + name); await new Promise(r => setTimeout(r, 5)); if (name === 'kestrel_status') return { data: { initialised: !window.__EMPTY__, company: 'Kestrel' }, error: null }; if (name === 'recompute_call_categories') return { data: db.hs_calls.length, error: null }; return { data: null, error: null }; },
+        rpc: async (name, args) => { log.push('rpc ' + name); await new Promise(r => setTimeout(r, 5));
+          if (name === 'wallboard') return fakeBoard(args || {});
+          if (name === 'board_link_create') { const t = 'ab12'.repeat(12); window.__BOARD__ = { token: t, created_at: new Date().toISOString(), last_seen_at: null }; return { data: t, error: null }; }
+          if (name === 'board_link_revoke') { window.__BOARD__ = null; return { data: null, error: null }; }
+          if (name === 'board_link_status') return { data: window.__BOARD__ ? { created_at: window.__BOARD__.created_at, last_seen_at: window.__BOARD__.last_seen_at } : null, error: null };
+          if (name === 'kestrel_status') return { data: { initialised: !window.__EMPTY__, company: 'Kestrel' }, error: null }; if (name === 'recompute_call_categories') return { data: db.hs_calls.length, error: null }; return { data: null, error: null }; },
         functions: { invoke: async (name, o) => { log.push('fn ' + name + ' ' + o.body.action); await new Promise(r => setTimeout(r, 10)); const a = o.body.action; if (a === 'invite') { const p = { id: id('u'), email: o.body.email, name: o.body.name, role: o.body.role, team_lead: o.body.team_lead, target_dials: 80, active: true, is_owner: false, hubspot_owner_id: null, invited_at: new Date().toISOString(), colour: '#7aa6ff' }; db.profiles.push(p); return { data: { ok: true, link: 'https://example.supabase.co/auth/v1/verify?token=abc&type=recovery' }, error: null }; } if (a === 'link') return { data: { ok: true, link: 'https://example.supabase.co/auth/v1/verify?token=def&type=recovery' }, error: null }; if (a === 'sync') return { data: { ok: true, calls: 3, more: false }, error: null }; if (a === 'lists') return { data: { ok: true, lists: [{ id: 'L1', name: 'IT support, Surrey', size: 420 }, { id: 'L3', name: 'Office fit-out, London', size: 180 }] }, error: null }; if (a === 'contacts') return { data: { ok: true, contacts: [{ id: 'ct5', first_name: 'Oliver', last_name: 'Clarke', job_title: 'MD', company_name: 'Calder Accountants Ltd', email: 'o@calder.example' }] }, error: null }; if (a === 'outcomes') return { data: { ok: true, labels: { 'g-conversation': 'Connected', 'g-no_answer': 'No answer', 'g-meeting': 'Meeting booked', 'g-dnc': 'Do not call' }, counts: { 'g-conversation': 40, 'g-no_answer': 300 } }, error: null }; if (a === 'build_audience') return { data: { ok: true, counts: { list: 420, queued: 311, excluded: 109 } }, error: null }; if (a === 'export_audience') return { data: { ok: true, rows: [{ email: 'a@b.example', first_name: 'A', unsubscribe_link: 'https://x/unsubscribe.html?e=1&t=2' }] }, error: null }; if (a === 'set_email') { const p = db.profiles.find(x => x.id === o.body.user_id); if (p) p.email = o.body.email; return { data: { ok: true, email: o.body.email }, error: null }; } if (a === 'bootstrap') { return { data: { ok: true }, error: null }; } return { data: { ok: true }, error: null }; } },
         channel: () => ({ on() { return this; }, subscribe() { return this; } }),
         removeChannel() {},

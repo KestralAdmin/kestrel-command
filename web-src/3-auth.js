@@ -86,6 +86,8 @@ async function enterAppInner() {
 
 async function boot() {
   const h = location.hash.replace('#', '');
+  const tv = /^board=([0-9a-f]{20,200})$/i.exec(h);
+  if (tv && sb) return startBoard({ token: tv[1] });
   if (/error_description=/.test(h)) {
     const p = new URLSearchParams(h);
     S.authMsg = /expired/i.test(p.get('error_description') || '') ? 'That sign-in link has expired. Ask your admin for a new one.' : (p.get('error_description') || 'That sign-in link didn’t work.').replace(/\+/g, ' ');

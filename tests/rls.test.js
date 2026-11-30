@@ -149,6 +149,29 @@ async function tryAs(uid, sql, params) { try { const r = await as(uid, () => db.
   ok(rc.ok && rc.rows[0].n === 20, 'admin re-maps outcomes');
   ok((await db.query("select count(*)::int n from public.hs_calls where category = 'voicemail'")).rows[0].n === 12, 'mapping applied');
 
+  // Office wallboard
+  ok(!(await tryAs('anon', 'select public.wallboard()')).ok, 'wallboard needs a link or a sign-in');
+  ok(!(await tryAs('anon', "select public.wallboard('0123456789abcdef0123456789abcdef')")).ok, 'a made-up wallboard link does not work');
+  ok(!(await tryAs(ids.M, 'select public.board_link_create()')).ok, 'only an admin makes a wallboard link');
+  const wl = await tryAs(ids.A, 'select public.board_link_create() t');
+  ok(wl.ok && /^[0-9a-f]{48}$/.test(wl.rows[0].t), 'admin makes a wallboard link');
+  const wb = await tryAs('anon', 'select public.wallboard($1) b', [wl.rows[0].t]);
+  ok(wb.ok, 'the TV link opens the board: ' + (wb.err || ''));
+  const b = wb.ok ? wb.rows[0].b : {};
+  ok(Array.isArray(b.people) && b.people.length === 4 && b.people.every(p => /^Person [A-Z]/.test(p.name) && !('email' in p)), 'board lists setters by short name only');
+  ok(b.people && b.people.reduce((n, p) => n + p.dials, 0) >= 0 && Array.isArray(b.heat) && b.heat.length > 0, 'board has dials and the heat map');
+  ok(Array.isArray(b.events) && b.events.every(e => !('firm' in e) && !('contact' in e)), 'board events carry no prospect details');
+  ok(!(await tryAs('anon', 'select * from public.bookings')).ok || (await tryAs('anon', 'select * from public.bookings')).rows.length === 0, 'the TV link gives no other access');
+  ok((await tryAs(ids.R1, 'select public.wallboard() b')).ok, 'signed-in setters can open the board');
+  const bls = await tryAs(ids.A, 'select public.board_link_status() s');
+  ok(bls.ok && bls.rows[0].s && bls.rows[0].s.last_seen_at, 'admin sees when the TV last checked in');
+  const wl2 = await tryAs(ids.A, 'select public.board_link_create() t');
+  ok(!(await tryAs('anon', 'select public.wallboard($1)', [wl.rows[0].t])).ok, 'a new link turns the old one off');
+  ok((await tryAs('anon', 'select public.wallboard($1)', [wl2.rows[0].t])).ok, 'the new link works');
+  await tryAs(ids.A, 'select public.board_link_revoke()');
+  ok(!(await tryAs('anon', 'select public.wallboard($1)', [wl2.rows[0].t])).ok, 'turning the link off stops it');
+  ok((await db.query("select count(*)::int n from public.audit where action like '%wallboard link%'")).rows[0].n === 3, 'wallboard link changes are audited');
+
   console.log(`\n${pass} passed, ${fail} failed`);
   await db.end();
   process.exit(fail ? 1 : 0);

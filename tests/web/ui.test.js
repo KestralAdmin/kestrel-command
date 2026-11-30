@@ -17,7 +17,7 @@ async function page(browser, opts = {}) {
     let p = u.pathname === '/' ? '/index.html' : u.pathname;
     if (opts.version && p === '/version.json') return route.fulfill({ contentType: 'application/json', body: JSON.stringify(opts.version) });
     if (opts.version && p === '/index.html') return route.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace('<meta name="kestrel-version" content="dev">', '<meta name="kestrel-version" content="18">') });
-    if (p === '/vendor/supabase.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.__SEED__=' + SEED + ';' + (opts.empty ? 'window.__EMPTY__=true;' : '') + FAKE });
+    if (p === '/vendor/supabase.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.__SEED__=' + SEED + ';' + (opts.empty ? 'window.__EMPTY__=true;' : '') + (opts.board ? 'window.__BOARD__=' + JSON.stringify(opts.board) + ';' : '') + FAKE });
     if (p === '/config.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.KESTREL={supabaseUrl:"https://example.supabase.co",supabaseKey:"sb_publishable_test",siteUrl:"https://kestrel.test"};' });
     const f = path.join(ROOT, p);
     if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: 'nf' });
@@ -71,6 +71,19 @@ async function visit(pg, route, shot) { await pg.evaluate(r => { location.hash =
   ok((await text(vp, '#sheet')).includes('Trellus summaries and transcripts') && (await text(vp, '#sheet')).includes('You’re on this one'), 'updates list shows each version');
   errs.push(...vp.errors);
 
+  // A TV opens the board with its link and sees nothing else
+  const tvTok = 'ab12'.repeat(12);
+  const tv = await page(browser, { hash: '#board=' + tvTok, board: { token: tvTok, created_at: new Date().toISOString(), last_seen_at: null }, viewport: { width: 1920, height: 1080 } });
+  await sleep(500);
+  ok(!!(await tv.$('#board .bd-count')) && !(await tv.$('[data-act="closeBoard"]')), 'TV link opens the board without signing in');
+  ok(await tv.evaluate(() => getComputedStyle(document.querySelector('.top')).display === 'none' && !document.querySelector('[data-form="signin"]')), 'TV link shows nothing but the board');
+  await tv.screenshot({ path: OUT + '/wallboard-tv.png' });
+  errs.push(...tv.errors);
+  const tvOff = await page(browser, { hash: '#board=' + 'cd34'.repeat(12) });
+  await sleep(400);
+  ok((await text(tvOff, '#board')).includes('turned off'), 'an old TV link says it has been turned off');
+  errs.push(...tvOff.errors);
+
   // Sign-in
   const a = await page(browser);
   await a.screenshot({ path: OUT + '/signin.png' });
@@ -101,6 +114,32 @@ async function visit(pg, route, shot) { await pg.evaluate(r => { location.hash =
   await a.click('.tour [data-act="tourNext"]'); await sleep(300);
   ok(!(await a.$('.tour')), 'Finish closes the tour');
   ok(await a.evaluate(() => !document.querySelector('#view .wstep:not(.done) [data-act="tourStart"]')), 'tour step ticks itself off');
+
+  // Office wallboard, opened from the dashboard
+  await a.click('[data-act="openBoard"]'); await sleep(600);
+  ok((await text(a, '#board')).toLowerCase().includes('dials today') && (await a.$$('#board .bd-row')).length >= 3, 'wallboard shows dials and the leaderboard');
+  ok((await a.$$('#board .bd-cell')).length === 55 && !!(await a.$('#board .bd-cell.best')), 'wallboard heat map marks the best hour');
+  await a.screenshot({ path: OUT + '/wallboard.png' });
+  await a.evaluate(() => { const db = window.__DB__; db.bookings.push(Object.assign({}, db.bookings[0], { id: 'b-new', setter_id: 'u-tom', client_id: 'c-linden', created_at: new Date().toISOString(), qa_status: 'pending', decision: 'pending', decision_at: null })); document.dispatchEvent(new Event('visibilitychange')); });
+  await sleep(1300);
+  ok((await text(a, '.cele')).includes('Tom booked a call') && (await text(a, '.cele')).includes('Linden People Partners'), 'a new booking plays the celebration');
+  await a.screenshot({ path: OUT + '/wallboard-celebration.png' });
+  await sleep(6000);
+  ok(!(await a.$('.cele')), 'the celebration clears itself');
+  ok((await text(a, '#board .bd-feed')).includes('Tom booked a call for Linden People Partners'), 'the booking joins today’s feed');
+  await a.mouse.move(400, 300); await sleep(100);
+  ok(await a.evaluate(() => !document.querySelector('#board').classList.contains('idle')), 'moving the mouse brings the buttons back');
+  await a.keyboard.press('Escape'); await sleep(200);
+  ok(!(await a.$('#board')), 'Escape closes the wallboard');
+
+  // The TV link, from Admin > Accounts
+  await visit(a, 'admin'); await a.click('[data-act="seg"][data-seg="admin"][data-v="accounts"]'); await sleep(300);
+  ok((await text(a, '#view')).includes('Office wallboard'), 'admin sees the wallboard card');
+  await a.click('[data-act="boardLink"]'); await sleep(400);
+  ok((await a.inputValue('[data-k="bl_url"]')).includes('#board=ab12ab12'), 'admin gets a TV link');
+  await a.keyboard.press('Escape'); await sleep(200);
+  ok((await text(a, '#view')).includes('A TV link is on'), 'the card shows the link is on');
+  await visit(a, 'command');
 
   // Version number and updates
   await a.click('[data-act="whoMenu"]'); await sleep(150);

@@ -38,6 +38,7 @@ function tourSteps() {
     steps.push({ sel: '.tour-recent', title: 'Book the ones who said yes', text: 'Your recent conversations. Calls you save as Meeting booked show Finish booking, with the details already filled in from the call.' });
   }
   if (u.role === 'lead') steps.push({ sel: '.head [data-go="bookings"]', title: 'Quality checks', text: 'Check each booking against the six points, ideally within 2 hours, then pass it, send it back or reject it.' });
+  if (u.role !== 'rep') steps.push({ sel: '[data-tour="board"]', title: 'Office wallboard', text: 'Live dials, the leaderboard, today’s bookings and a celebration for every booking. Put it on a TV for the whole floor.' });
   steps.push({ sel: '.welcome-card', title: 'Getting started', text: 'Your first steps. Each one ticks itself off when it’s done.' });
   steps.push({ sel: '#who', title: 'Your account', text: 'Your password and sign-in email, Getting started, this tour, and the version you’re on.' });
   steps.push({ title: 'That’s the tour', text: 'Take it again any time: click your name in the corner, then Take the tour.' });
