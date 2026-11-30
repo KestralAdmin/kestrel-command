@@ -80,7 +80,7 @@ function syncChip() {
   if (!st.last_run) return '';
   return '<span class="pill ' + (st.error ? 'r' : '') + '" title="HubSpot sync">' + icon('sync') + (st.error ? 'Sync problem' : 'HubSpot synced ' + esc(ago(st.last_ok || st.last_run))) + '</span>' + (can('sync.run') ? '<button class="btn sm ghost" data-act="syncNow">Sync now</button>' : '');
 }
-function startCallingBtn() { const u = hubspotUrl(); return '<a class="btn primary" href="' + esc(u || 'https://app.hubspot.com/') + '" target="_blank" rel="noopener">' + icon('phone') + 'Call in HubSpot</a>'; }
+function startCallingBtn() { const u = hubspotUrl(); return '<a class="btn primary" data-tour="call" href="' + esc(u || 'https://app.hubspot.com/') + '" target="_blank" rel="noopener">' + icon('phone') + 'Call in HubSpot</a>'; }
 
 VIEWS.command = () => {
   const u = viewer(), today = sod(now()), wk = weekStart(), mk = monthKey(now()), G = TGT();
@@ -97,8 +97,8 @@ VIEWS.command = () => {
       kpiRing('Conversations today', my.conversations + '<small>/ ' + G.conversations + '</small>', my.dials ? pct(my.conversations, my.dials) + '% of dials' : 'Target ' + G.conversations, my.conversations / G.conversations, COL.s4) +
       kpiRing('Booked this week', wkB + '<small>/ ' + G.bookingsWeek + '</small>', 'Every accepted call pays ' + gbp((settings().pay || {}).perCall || 50), wkB / G.bookingsWeek, COL.s2) +
       kpi('Earned this month', gbp(earned), gbp(ready) + ' ready to be paid') + '</div>' +
-      '<div class="grid g21">' + card('Your booked calls', 'Coming up', upcomingFor(new Set([u.id])), can('booking.create') ? '<button class="btn sm" data-act="newBooking">Book a call</button>' : '') + card('Needs you', '', alertList(alerts())) + '</div>' +
-      '<div class="grid g2 mt">' + card('Your recent conversations', 'From HubSpot. Book one if they said yes.', '<div data-recent="mine">' + recentConversations(u.id) + '</div>') + card('Your team', 'Last 7 days', leaderboard(team, last7)) + '</div>' +
+      '<div class="grid g21">' + card('Your booked calls', 'Coming up', upcomingFor(new Set([u.id])), can('booking.create') ? '<button class="btn sm" data-act="newBooking">Book a call</button>' : '') + card('Needs you', '', alertList(alerts()), '', 'tour-alerts') + '</div>' +
+      '<div class="grid g2 mt">' + card('Your recent conversations', 'From HubSpot. Book one if they said yes.', '<div data-recent="mine">' + recentConversations(u.id) + '</div>', '', 'tour-recent') + card('Your team', 'Last 7 days', leaderboard(team, last7)) + '</div>' +
       activityCharts(new Set([u.id]), 'Your dials, last 14 working days');
   }
   if (u.role === 'lead') {
@@ -111,7 +111,7 @@ VIEWS.command = () => {
       kpi('Team conversations today', String(td.conversations), td.dials ? pct(td.conversations, td.dials) + '% of dials' : '—') +
       kpi('Waiting for your check', String(qa.length), qa.length ? 'Oldest booked ' + ago(Math.min(...qa.map(b => T(b.created_at)))) : 'All checked') +
       kpiRing('Team booked this week', wkB + '<small>/ ' + wkT + '</small>', 'Target ' + G.bookingsWeek + ' each', wkB / wkT, COL.s2) + '</div>' +
-      '<div class="grid g21">' + card('Team today', 'Dials against each person’s target', members.length ? hbars(members.map(m => { const d = totals(statsFor(new Set([m.id]), today, today)), t = m.target_dials || G.dials; return { l: m.name, v: d.dials, max: t, vl: d.dials + ' / ' + t, c: d.dials >= t ? 'o' : 'b', tip: m.name + ': ' + d.dials + ' dials, ' + d.conversations + ' conversations' }; })) : empty('No setters in your team yet.')) + card('Needs you', '', alertList(alerts())) + '</div>' +
+      '<div class="grid g21">' + card('Team today', 'Dials against each person’s target', members.length ? hbars(members.map(m => { const d = totals(statsFor(new Set([m.id]), today, today)), t = m.target_dials || G.dials; return { l: m.name, v: d.dials, max: t, vl: d.dials + ' / ' + t, c: d.dials >= t ? 'o' : 'b', tip: m.name + ': ' + d.dials + ' dials, ' + d.conversations + ' conversations' }; })) : empty('No setters in your team yet.')) + card('Needs you', '', alertList(alerts()), '', 'tour-alerts') + '</div>' +
       '<div class="grid g2 mt">' + card('Upcoming booked calls', 'Your team', upcomingFor(ids)) + card('Leaderboard', 'Last 7 days', leaderboard(ids, last7)) + '</div>' +
       activityCharts(ids, 'Team dials, last 14 working days');
   }
@@ -132,7 +132,7 @@ VIEWS.command = () => {
     kpi('Owed to you', gbpk(owed()), overdueInv().length ? '<span class="down">' + overdueInv().length + ' overdue</span>' : 'Nothing overdue') +
     kpi('Dials today', String(td.dials), td.conversations + ' conversations so far') + '</div>' +
     '<div class="grid g21">' + card('Sales against the plan', 'Monthly sales: invoices plus accepted calls not yet invoiced', chart({ labels, bars: [{ name: 'Sales', colour: COL.s2, values: actual }], lines: [{ name: 'Plan', colour: COL.ink, values: shown.map(p => p.plan), dash: true }], fmt: gbpk, tall: true, label: 'Monthly sales against plan' }), legend([['Sales', COL.s2], ['Plan', COL.ink, 1]])) +
-    card('Needs attention', '', alertList(alerts())) + '</div>' +
+    card('Needs attention', '', alertList(alerts()), '', 'tour-alerts') + '</div>' +
     '<div class="grid g3 mt">' + card('Client delivery', 'Qualified calls this month against target', clients.length ? hbars(clients.map(c => { const a = monthAccepted(c.id); return { l: c.name.split(' ')[0], v: a, max: Math.max(c.target || 10, a), vl: a + ' / ' + (c.target || 10), c: a >= (c.target || 10) ? 'o' : '', tip: c.name + ': ' + a + ' of ' + (c.target || 10) + ' this month' }; })) : empty('No clients yet.'), '<a class="btn sm" href="#clients">Clients</a>') +
     card('Bookings pipeline', 'Calls booked for clients, by status', hbars([['qa', 'Needs QA'], ['waiting', 'With client'], ['accepted', 'Accepted'], ['rejected', 'Rejected']].map(([k, l]) => ({ l, v: D('bookings').filter(b => k === 'accepted' ? isAccepted(b) : k === 'rejected' ? ['rejected', 'qareject'].includes(decisionOf(b)) : k === 'qa' ? ['qa', 'fix'].includes(decisionOf(b)) : decisionOf(b) === k).length, c: k === 'accepted' ? 'o' : 'b' }))), '<a class="btn sm" href="#bookings">Bookings</a>') +
     card('Leaderboard', 'Last 7 days', leaderboard(null, last7)) + '</div>' +

@@ -41,10 +41,13 @@ jobs:
           fi
       - uses: actions/checkout@v4
         if: steps.ready.outputs.ok == 'true'
+        with:
+          fetch-depth: 0
       - name: Build the site
         if: steps.ready.outputs.ok == 'true'
         run: |
           bash build.sh
+          node scripts/version.js
           mkdir -p web/vendor
           npm pack @supabase/supabase-js@2.118.0 --silent > /dev/null
           tar -xzf supabase-supabase-js-2.118.0.tgz package/dist/umd/supabase.js

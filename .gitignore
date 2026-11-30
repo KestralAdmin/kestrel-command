@@ -5,3 +5,4 @@ supabase/.branches/
 # Built by build.sh and the Deploy workflow
 web/app.js
 web/vendor/
+web/version.json

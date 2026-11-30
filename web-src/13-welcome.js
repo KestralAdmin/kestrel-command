@@ -9,13 +9,14 @@ function wSeen(id, step) { const st = wState(id); wSave(id, { seen: Object.assig
 const PERSONAL_MAIL = /@(gmail|googlemail|hotmail|outlook|live|yahoo|icloud|me|aol|btinternet|sky|proton|protonmail)\./i;
 
 function welcomeSteps(u) {
-  const seen = wState(u.id).seen || {}, sync = syncState();
+  const ws = wState(u.id), seen = ws.seen || {}, sync = syncState();
   const hasCalls = D('stats').some(r => r.user_id === u.id && r.dials > 0);
   const steps = [];
   const add = (id, title, text, done, btn) => steps.push({ id, title, text, done: !!done || !!seen[id], btn });
   const goBtn = (label, to, step) => '<button class="btn sm" data-act="wGo" data-go="' + to + '" data-step="' + step + '">' + esc(label) + '</button>';
   const actBtn = (label, act) => '<button class="btn sm" data-act="' + act + '">' + esc(label) + '</button>';
   const doneBtn = step => '<button class="btn sm ghost" data-act="wDone" data-step="' + step + '">Mark as done</button>';
+  add('tour', 'Take the one-minute tour', 'See where everything is, one part of the screen at a time.', ws.toured, actBtn('Start the tour', 'tourStart'));
   if (u.role === 'admin') {
     add('email', 'Sign in with your work email', 'Swap your personal address for your Kestrel one once it’s set up. Your password stays the same.', !PERSONAL_MAIL.test(u.email), actBtn('Change my email', 'changeEmail'));
     add('hubspot', 'Connect HubSpot', 'Paste a read-only HubSpot service key. Calls logged by Trellus start arriving within 10 minutes.', sync.portal_id, actBtn('Open Integrations', 'goIntegrations'));
@@ -65,7 +66,7 @@ function welcomeSheet() {
   const body = '<div class="welcome-intro"><p>' + esc(intro) + '</p><div class="flow">' + flow.map(f => '<span>' + esc(f) + '</span>').join('<i>→</i>') + '</div>' +
     '<p>On a laptop the sections run along the top; on a phone they’re at the bottom. Click your name in the corner for your account, your password and this guide.</p></div>' +
     '<h3 class="mt-l">Your first steps</h3>' + stepsList(steps);
-  openSheet(sheet('Welcome to Kestrel Command, ' + first, esc(ROLES[u.role].label), body, '<button class="btn primary" data-act="close">Start</button>'), { label: 'Getting started', wide: true });
+  openSheet(sheet('Welcome to Kestrel Command, ' + first, esc(ROLES[u.role].label), body, '<button class="btn" data-act="close">Not now</button><button class="btn primary" data-act="tourStart">' + icon('eye') + 'Take the one-minute tour</button>'), { label: 'Getting started', wide: true });
 }
 function maybeWelcome() {
   if (S.viewAs || !S.me || wState(S.me.id).welcomed) return;

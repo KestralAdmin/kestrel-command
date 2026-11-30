@@ -15,6 +15,8 @@ async function page(browser, opts = {}) {
     const u = new URL(route.request().url());
     if (u.hostname !== 'kestrel.test') return route.abort();
     let p = u.pathname === '/' ? '/index.html' : u.pathname;
+    if (opts.version && p === '/version.json') return route.fulfill({ contentType: 'application/json', body: JSON.stringify(opts.version) });
+    if (opts.version && p === '/index.html') return route.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace('<meta name="kestrel-version" content="dev">', '<meta name="kestrel-version" content="18">') });
     if (p === '/vendor/supabase.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.__SEED__=' + SEED + ';' + (opts.empty ? 'window.__EMPTY__=true;' : '') + FAKE });
     if (p === '/config.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.KESTREL={supabaseUrl:"https://example.supabase.co",supabaseKey:"sb_publishable_test",siteUrl:"https://kestrel.test"};' });
     const f = path.join(ROOT, p);
@@ -59,6 +61,16 @@ async function visit(pg, route, shot) { await pg.evaluate(r => { location.hash =
   errs.push(...bt.errors);
   errs.push(...s0.errors);
 
+  // Version: the number shows, and a newer deploy offers a reload
+  const vp = await page(browser, { version: { version: 19, sha: 'abc1234', built_at: new Date().toISOString(), updates: [{ version: 19, sha: 'abc1234', date: new Date().toISOString(), message: 'Guided tour and version numbers' }, { version: 18, sha: 'def5678', date: new Date(Date.now() - 3600e3).toISOString(), message: 'Trellus summaries and transcripts' }] } });
+  ok((await text(vp, '#view')).includes('Version 18'), 'sign-in screen shows the version');
+  ok((await text(vp, '#updatebar')).includes('Version 19 is ready'), 'a newer version offers a reload');
+  await vp.screenshot({ path: OUT + '/update-ready.png' });
+  await signIn(vp, 'evan'); await vp.click('#sheet [data-act="close"]'); await sleep(200);
+  await vp.click('[data-act="whoMenu"]'); await sleep(150); await vp.click('.pop [data-act="openUpdates"]'); await sleep(300);
+  ok((await text(vp, '#sheet')).includes('Trellus summaries and transcripts') && (await text(vp, '#sheet')).includes('You’re on this one'), 'updates list shows each version');
+  errs.push(...vp.errors);
+
   // Sign-in
   const a = await page(browser);
   await a.screenshot({ path: OUT + '/signin.png' });
@@ -69,7 +81,31 @@ async function visit(pg, route, shot) { await pg.evaluate(r => { location.hash =
   ok((await text(a, '#sheet')).includes('Welcome to Kestrel Command, Evan'), 'first sign-in opens the welcome guide');
   ok((await a.$$('#sheet .wstep')).length >= 8, 'owner sees their first steps');
   await a.screenshot({ path: OUT + '/admin-welcome.png' });
+  ok(!!(await a.$('#sheet [data-act="tourStart"]')), 'welcome guide offers the tour');
   await a.click('#sheet [data-act="close"]'); await sleep(200);
+
+  // Guided tour, from the account menu
+  await a.click('[data-act="whoMenu"]'); await sleep(150); await a.click('.pop [data-act="tourStart"]'); await sleep(500);
+  const tourN = await a.evaluate(() => Number((document.querySelector('.tour-count') || {}).textContent.split(' of ')[1]));
+  ok(tourN >= 10, 'owner tour has its steps: ' + tourN);
+  let holes = 0;
+  for (let i = 1; i < tourN; i++) {
+    await a.click('.tour [data-act="tourNext"]'); await sleep(450);
+    const h = await a.evaluate(() => { const r = document.querySelector('.tour-hole').getBoundingClientRect(); const p = document.querySelector('.tour-pop').getBoundingClientRect(); return { w: r.width, inView: p.top >= 0 && p.bottom <= innerHeight && p.left >= 0 && p.right <= innerWidth }; });
+    if (h.w > 0) holes++;
+    if (!h.inView) ok(false, 'tour card stays on screen at step ' + (i + 1));
+    if (i === 3) await a.screenshot({ path: OUT + '/tour-tab.png' });
+    if (i === tourN - 3) await a.screenshot({ path: OUT + '/tour-late.png' });
+  }
+  ok(holes >= tourN - 3, 'each tour step lights up its part of the screen: ' + holes);
+  await a.click('.tour [data-act="tourNext"]'); await sleep(300);
+  ok(!(await a.$('.tour')), 'Finish closes the tour');
+  ok(await a.evaluate(() => !document.querySelector('#view .wstep:not(.done) [data-act="tourStart"]')), 'tour step ticks itself off');
+
+  // Version number and updates
+  await a.click('[data-act="whoMenu"]'); await sleep(150);
+  ok((await text(a, '.pop')).includes('Development copy'), 'account menu shows the version');
+  await a.keyboard.press('Escape');
   ok((await text(a, '#view')).includes('Getting started'), 'checklist card on the dashboard');
   ok((await tabs(a)).startsWith('command'), 'admin signed in: ' + await tabs(a));
   const all = ['command', 'calls', 'bookings', 'clients', 'campaigns', 'team', 'money', 'reports', 'pipeline', 'compliance', 'earnings', 'playbook', 'admin'];
@@ -201,6 +237,13 @@ async function visit(pg, route, shot) { await pg.evaluate(r => { location.hash =
   const p = await page(browser, { viewport: { width: 390, height: 844 }, mobile: true });
   await p.screenshot({ path: OUT + '/phone-signin.png' });
   await signIn(p, 'tom');
+  await p.click('#sheet [data-act="tourStart"]'); await sleep(500);
+  ok(!!(await p.$('.tour')), 'tour starts from the welcome guide on a phone');
+  for (let i = 0; i < 3; i++) { await p.keyboard.press('ArrowRight'); await sleep(450); }
+  await p.screenshot({ path: OUT + '/phone-tour.png' });
+  ok(await p.evaluate(() => { const r = document.querySelector('.tour-hole').getBoundingClientRect(); const d = document.querySelector('#dock').getBoundingClientRect(); return r.width > 0 && r.top >= d.top - 12; }), 'phone tour points at the bottom bar');
+  await p.keyboard.press('Escape'); await sleep(200);
+  ok(!(await p.$('.tour')), 'Escape leaves the tour');
   await p.screenshot({ path: OUT + '/phone-rep-command.png', fullPage: true });
   await visit(p, 'calls', 'phone-calls');
   await p.click('#view tbody tr'); await sleep(400); await p.screenshot({ path: OUT + '/phone-call-sheet.png' });

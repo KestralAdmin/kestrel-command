@@ -9,7 +9,7 @@ function gateHtml() {
     '<form class="form" data-form="setup">' + field('Setup code', '<input class="field mono" data-k="su_code" autocomplete="off" required autofocus>') + '<p class="s" style="margin:-6px 0 0">The KESTREL_SETUP_CODE you saved in GitHub.</p>' +
     field('Your name', '<input class="field" data-k="su_name" autocomplete="name" required>') + field('Work email', '<input class="field" type="email" data-k="su_email" autocomplete="username" required>') +
     '<div class="row">' + field('Password', '<input class="field" type="password" data-k="su_pw" autocomplete="new-password" minlength="10" required>') + field('Type it again', '<input class="field" type="password" data-k="su_pw2" autocomplete="new-password" minlength="10" required>') + '</div><p class="s" style="margin:0">At least 10 characters.</p>' +
-    '<button class="btn primary big wide" type="submit">Create the owner account</button></form>' + msg + '</div></div>';
+    '<button class="btn primary big wide" type="submit">Create the owner account</button></form>' + msg + '</div><p class="ver-foot">Kestrel Command · ' + esc(versionLabel()) + '</p></div>';
   if (g === 'set-password') return '<div class="signin-wrap"><div class="gate glass signin">' + STAR + '<h1>Choose your password</h1><p class="muted">' + esc(S.session && S.session.user ? S.session.user.email : '') + '</p>' +
     '<form class="form" data-form="setPassword"><div class="row">' + field('New password', '<input class="field" type="password" data-k="np_pw" autocomplete="new-password" minlength="10" required autofocus>') + field('Type it again', '<input class="field" type="password" data-k="np_pw2" autocomplete="new-password" minlength="10" required>') + '</div><p class="s" style="margin:0">At least 10 characters. You’ll sign in with your email and this password from now on.</p>' +
     '<button class="btn primary big wide" type="submit">Save and continue</button></form>' + msg + '</div></div>';
@@ -19,7 +19,7 @@ function gateHtml() {
   return '<div class="signin-wrap"><div class="gate glass signin">' + STAR + '<h1>Sign in to Kestrel Command</h1><p class="muted">' + esc((S.status && S.status.company) || 'Kestrel') + ' internal sales platform.</p>' +
     '<form class="form" data-form="signin" autocomplete="on">' + field('Work email', '<input class="field" type="email" data-k="si_email" autocomplete="username" value="' + esc(UI.signinEmail || '') + '" required autofocus>') + field('Password', '<input class="field" type="password" data-k="si_pw" autocomplete="current-password" required>') +
     '<button class="btn primary big wide" type="submit">Sign in</button></form>' + msg +
-    '<div class="signin-foot"><p class="s">New here, or forgotten your password? Ask your admin for a sign-in link.</p></div></div></div>';
+    '<div class="signin-foot"><p class="s">New here, or forgotten your password? Ask your admin for a sign-in link.</p></div></div><p class="ver-foot">Kestrel Command · ' + esc(versionLabel()) + '</p></div>';
 }
 
 async function doSignin(btn) {

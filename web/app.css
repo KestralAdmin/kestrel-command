@@ -434,3 +434,26 @@ details.tx>summary svg{width:16px;height:16px}
 .transcript p{margin:0 0 8px}
 .transcript b{color:var(--ink)}
 .transcript .s{color:var(--faint);font-size:12px}
+
+/* Guided tour */
+.tour{position:fixed;inset:0;z-index:90}
+.tour-hole{position:fixed;border-radius:18px;pointer-events:none;box-shadow:0 0 0 200vmax rgba(4,6,9,.74),0 0 0 2px rgba(254,105,36,.85),0 0 32px 4px rgba(254,105,36,.28);transition:left .35s cubic-bezier(.2,.9,.2,1),top .35s cubic-bezier(.2,.9,.2,1),width .35s cubic-bezier(.2,.9,.2,1),height .35s cubic-bezier(.2,.9,.2,1)}
+.tour-pop{position:fixed;width:min(360px,calc(100vw - 24px));padding:18px 18px 14px;border-radius:22px;transition:left .35s cubic-bezier(.2,.9,.2,1),top .35s cubic-bezier(.2,.9,.2,1);animation:pop2 .3s ease both}
+.tour-pop h3{margin:2px 0 6px;font:620 19px/1.2 var(--fd);letter-spacing:-.01em}
+.tour-pop p{margin:0;color:var(--ink2);font-size:14.5px;line-height:1.5}
+.tour-count{font:600 11px/1 var(--fd);letter-spacing:.14em;text-transform:uppercase;color:var(--orange-t)}
+.tour-bar{height:3px;margin:14px 0 12px;border-radius:3px;background:rgba(242,233,223,.08);overflow:hidden}
+.tour-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--orange),#ffb347);transition:width .35s ease}
+.tour-actions{display:flex;align-items:center;gap:8px}
+.tour-actions .grow{flex:1}
+
+/* Version */
+.pop-ver{display:flex;align-items:center;gap:10px;margin-top:6px;padding-top:10px;border-top:1px solid var(--stroke);font-size:12.5px;color:var(--muted)}
+div.pop-ver{padding:10px 12px 4px}
+.ver-foot{margin:0;text-align:center;font-size:12px;color:var(--faint)}
+.updatebar{position:fixed;z-index:85;left:50%;bottom:max(18px,env(safe-area-inset-bottom));translate:-50% 0;display:flex;align-items:center;gap:12px;width:min(520px,calc(100vw - 20px));padding:10px 10px 10px 14px;border-radius:18px;animation:ubin .35s ease both}
+@keyframes ubin{from{opacity:0;transform:translateY(10px)}}
+.updatebar .grow{flex:1}
+.updatebar .ub-ic{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:rgba(254,105,36,.14);color:var(--orange-t)}
+.updatebar .ub-ic svg{width:16px;height:16px}
+@media (max-width:900px){.updatebar{bottom:96px}}
